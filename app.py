@@ -7,6 +7,44 @@ import streamlit as st
 APP_VERSION = "1.2.0"
 LATEST_VERSION = "1.3.0"
 
+PREFERRED_ORDER = (
+    "sha256",
+    "sha512",
+    "sha3_256",
+    "sha3_512",
+    "blake2b",
+    "blake2s",
+    "sha224",
+    "sha384",
+    "sha3_224",
+    "sha3_384",
+    "sha1",
+    "md5",
+    "ripemd160",
+    "sm3",
+)
+
+
+def get_available_algorithms() -> list[str]:
+    """Muhitda mavjud bo'lgan barcha standart digest algoritmlarni qaytaradi."""
+    available = set(getattr(hashlib, "algorithms_available", ()))
+    excluded_prefixes = ("shake_",)
+
+    ordered = [
+        name
+        for name in PREFERRED_ORDER
+        if name in available and not name.startswith(excluded_prefixes)
+    ]
+    others = sorted(
+        name
+        for name in available
+        if name not in ordered and not name.startswith(excluded_prefixes)
+    )
+    return ordered + others
+
+
+ALGORITHMS: tuple[str, ...] = tuple(get_available_algorithms()) or ("md5", "sha1", "sha256", "sha512")
+
 st.set_page_config(
     page_title="HashGuard Suite",
     page_icon="🛡️",
@@ -119,7 +157,6 @@ st.markdown(
             background-color: {bg_main};
             color: {text_main};
         }}
-        /* Sidebar ni ixcham va scroll-siz ko'rinishga yaqinlashtirish */
         [data-testid="stSidebar"] .block-container {{
             padding-top: 0.75rem !important;
             padding-bottom: 0.75rem !important;
@@ -189,8 +226,6 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-ALGORITHMS = ("md5", "sha1", "sha256", "sha512")
-
 
 def hash_text(text: str, algo: str) -> str:
     h = hashlib.new(algo)
@@ -239,7 +274,9 @@ def ai_reply(prompt: str, lang: str) -> str:
     return "HashGuard AI yordamchisi: Dictionary/Brute-force hujumlari, Salt roli, MD5/SHA-1 zaifliklari, Avalanche effekti va fayl yaxlitligi bo‘yicha savol bering."
 
 
-# IXCHAM SIDEBAR (scroll talab qilmaydigan darajada tartiblangan)
+default_selected = [a for a in ("md5", "sha256", "sha512") if a in ALGORITHMS] or list(ALGORITHMS[:3])
+
+# IXCHAM SIDEBAR
 with st.sidebar:
     st.markdown(f"**🛡️ {t['app_name']}** `v{st.session_state.current_version}`")
 
@@ -291,13 +328,13 @@ with st.sidebar:
     selected_algos = st.multiselect(
         "Algoritmlar",
         options=list(ALGORITHMS),
-        default=["md5", "sha256", "sha512"],
+        default=default_selected,
         label_visibility="collapsed",
     )
     chunk_kb = st.select_slider("Chunk KB", options=[4, 8, 16, 32, 64], value=8, label_visibility="collapsed")
 
 if not selected_algos:
-    selected_algos = ["sha256"]
+    selected_algos = [ALGORITHMS[0]]
 
 # Yuqori panel + Back tugmasi
 b_col, h_col = st.columns([1, 6])
@@ -360,7 +397,8 @@ if page == "hash":
 # 2. YAXLITLIK TEKSHIRUVI
 elif page == "verify":
     st.markdown('<div class="ui-card">', unsafe_allow_html=True)
-    v_algo = st.selectbox("Algoritm:", options=list(ALGORITHMS), index=2)
+    default_v_idx = ALGORITHMS.index("sha256") if "sha256" in ALGORITHMS else 0
+    v_algo = st.selectbox("Algoritm:", options=list(ALGORITHMS), index=default_v_idx)
     expected = st.text_input("Etalon xesh qiymat:").strip().lower()
     v_mode = st.radio("Manba:", ["Matn", "Fayl"], horizontal=True, key="v_src")
     actual = None
@@ -392,7 +430,7 @@ elif page == "attack":
 
     if sim_type.startswith("Dictionary"):
         st.markdown('<div class="ui-card">', unsafe_allow_html=True)
-        atk_algo = st.selectbox("Xesh algoritmi:", options=["md5", "sha1", "sha256"], index=0)
+        atk_algo = st.selectbox("Xesh algoritmi:", options=list(ALGORITHMS), index=ALGORITHMS.index("md5") if "md5" in ALGORITHMS else 0)
         secret_candidate = st.text_input("Maqsad sirli qiymat / parol:", value="admin123")
         salt_val = st.text_input("Salt (ixtiyoriy himoya tuzi):", value="", placeholder="Masalan: x9#k2")
         wordlist_raw = st.text_area(
@@ -427,7 +465,7 @@ elif page == "attack":
                 st.success(f"🛡️ HIMOYALANGAN: {attempts} ta urinishda lug‘atdan mos qiymat topilmadi ({elapsed_ms:.2f} ms).")
     else:
         st.markdown('<div class="ui-card">', unsafe_allow_html=True)
-        f_algo = st.selectbox("Nazоrat algoritmi:", options=["sha256", "sha512", "md5"], index=0, key="tamper_algo")
+        f_algo = st.selectbox("Nazorat algoritmi:", options=list(ALGORITHMS), index=ALGORITHMS.index("sha256") if "sha256" in ALGORITHMS else 0, key="tamper_algo")
         orig_content = st.text_area("Asl hujjat / konfiguratsiya mazmuni:", value="ALLOW_ADMIN=false\nLIMIT=100", height=85)
         tampered_content = st.text_area("Hujumchi o‘zgartirgan nusxa:", value="ALLOW_ADMIN=true\nLIMIT=100", height=85)
         st.markdown("</div>", unsafe_allow_html=True)
@@ -445,7 +483,7 @@ elif page == "attack":
 # 4. AVALANCHE EFFEKTI
 elif page == "avalanche":
     st.markdown('<div class="ui-card">', unsafe_allow_html=True)
-    av_algo = st.selectbox("Algoritm:", options=list(ALGORITHMS), index=2, key="av_a")
+    av_algo = st.selectbox("Algoritm:", options=list(ALGORITHMS), index=ALGORITHMS.index("sha256") if "sha256" in ALGORITHMS else 0, key="av_a")
     s1 = st.text_input("1-matn:", value="Salom dunyo")
     default_s2 = (s1[:-1] + ("a" if not s1.endswith("a") else "b")) if s1 else "Salom dunya"
     s2 = st.text_input("1 belgi o‘zgargan matn:", value=default_s2)
