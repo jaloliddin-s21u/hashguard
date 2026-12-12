@@ -43,7 +43,12 @@ def get_available_algorithms() -> list[str]:
     return ordered + others
 
 
-ALGORITHMS: tuple[str, ...] = tuple(get_available_algorithms()) or ("md5", "sha1", "sha256", "sha512")
+ALGORITHMS: tuple[str, ...] = tuple(get_available_algorithms()) or (
+    "md5",
+    "sha1",
+    "sha256",
+    "sha512",
+)
 
 st.set_page_config(
     page_title="HashGuard Suite",
@@ -84,6 +89,8 @@ UI_TEXT = {
         "update_avail": "Yangi versiya mavjud!",
         "updated_msg": "Dastur yangilandi!",
         "ai_placeholder": "Masalan: Dictionary hujumi, Salt, MD5 yoki SHA-256 haqida so‘rang...",
+        "chunk_label": "Chunk o‘lchami",
+        "chunk_desc": "faylni bloklab o‘qish",
     },
     "RU": {
         "app_name": "HashGuard",
@@ -104,6 +111,8 @@ UI_TEXT = {
         "update_avail": "Доступна новая версия!",
         "updated_msg": "Программа обновлена!",
         "ai_placeholder": "Спросите об атаке по словарю, соли (salt), MD5 или SHA-256...",
+        "chunk_label": "Размер chunk",
+        "chunk_desc": "поблочное чтение файла",
     },
     "EN": {
         "app_name": "HashGuard",
@@ -124,6 +133,8 @@ UI_TEXT = {
         "update_avail": "A new version is available!",
         "updated_msg": "Application updated!",
         "ai_placeholder": "Ask about dictionary attacks, salting, MD5, or SHA-256...",
+        "chunk_label": "Chunk size",
+        "chunk_desc": "chunked file reading",
     },
 }
 
@@ -274,7 +285,9 @@ def ai_reply(prompt: str, lang: str) -> str:
     return "HashGuard AI yordamchisi: Dictionary/Brute-force hujumlari, Salt roli, MD5/SHA-1 zaifliklari, Avalanche effekti va fayl yaxlitligi bo‘yicha savol bering."
 
 
-default_selected = [a for a in ("md5", "sha256", "sha512") if a in ALGORITHMS] or list(ALGORITHMS[:3])
+default_selected = [a for a in ("md5", "sha256", "sha512") if a in ALGORITHMS] or list(
+    ALGORITHMS[:3]
+)
 
 # IXCHAM SIDEBAR
 with st.sidebar:
@@ -331,7 +344,16 @@ with st.sidebar:
         default=default_selected,
         label_visibility="collapsed",
     )
-    chunk_kb = st.select_slider("Chunk KB", options=[4, 8, 16, 32, 64], value=8, label_visibility="collapsed")
+    chunk_kb = st.select_slider(
+        "Chunk KB",
+        options=[4, 8, 16, 32, 64],
+        value=8,
+        label_visibility="collapsed",
+    )
+    st.markdown(
+        f'<div class="muted-note">📦 <b>{t["chunk_label"]}:</b> {chunk_kb} KB ({chunk_kb * 1024:,} bayt) — {t["chunk_desc"]}</div>',
+        unsafe_allow_html=True,
+    )
 
 if not selected_algos:
     selected_algos = [ALGORITHMS[0]]
@@ -339,7 +361,11 @@ if not selected_algos:
 # Yuqori panel + Back tugmasi
 b_col, h_col = st.columns([1, 6])
 with b_col:
-    if st.button(t["back"], disabled=len(st.session_state.history) == 0, use_container_width=True):
+    if st.button(
+        t["back"],
+        disabled=len(st.session_state.history) == 0,
+        use_container_width=True,
+    ):
         go_back()
         st.rerun()
 with h_col:
@@ -358,12 +384,18 @@ page = st.session_state.nav
 # 1. XESH HISOBLASH
 if page == "hash":
     st.markdown('<div class="ui-card">', unsafe_allow_html=True)
-    mode = st.radio("Manba:", ["Matn", "Fayl"], horizontal=True, label_visibility="collapsed")
+    mode = st.radio(
+        "Manba:", ["Matn", "Fayl"], horizontal=True, label_visibility="collapsed"
+    )
     computed_hashes: dict[str, str] = {}
     source_label = ""
 
     if mode == "Matn":
-        txt = st.text_area("Matn:", height=115, placeholder="Masalan: Kiberxavfsizlik — ma'lumotlar yaxlitligi")
+        txt = st.text_area(
+            "Matn:",
+            height=115,
+            placeholder="Masalan: Kiberxavfsizlik — ma'lumotlar yaxlitligi",
+        )
         if txt:
             source_label = f"Matn ({len(txt.encode('utf-8'))} B)"
             for algo in selected_algos:
@@ -390,9 +422,19 @@ if page == "hash":
         }
         c1, c2 = st.columns(2)
         with c1:
-            st.download_button("📄 .TXT", "\n".join([f"{k.upper()}: {v}" for k, v in computed_hashes.items()]), "hash_report.txt", use_container_width=True)
+            st.download_button(
+                "📄 .TXT",
+                "\n".join([f"{k.upper()}: {v}" for k, v in computed_hashes.items()]),
+                "hash_report.txt",
+                use_container_width=True,
+            )
         with c2:
-            st.download_button("🧾 .JSON", json.dumps(payload, indent=2, ensure_ascii=False), "hash_report.json", use_container_width=True)
+            st.download_button(
+                "🧾 .JSON",
+                json.dumps(payload, indent=2, ensure_ascii=False),
+                "hash_report.json",
+                use_container_width=True,
+            )
 
 # 2. YAXLITLIK TEKSHIRUVI
 elif page == "verify":
@@ -416,35 +458,56 @@ elif page == "verify":
         if actual == expected:
             st.success("✅ MOS KELDI — Ma'lumot yaxlitligi saqlangan.")
         else:
-            st.error("❌ MOS KELMADI — Ma'lumot o‘zgargan yoki xesh boshqa.")
+            st.error(
+                "❌ MOS KELMADI — Ma'lumot o‘zgargan yoki xesh boshqa."
+            )
 
 # 3. HUJUM SIMULYATSIYASI
 elif page == "attack":
     st.markdown('<div class="ui-card">', unsafe_allow_html=True)
     sim_type = st.radio(
         "Simulyatsiya ssenariysi:",
-        ["Dictionary / Parol xeshini topish (Salt ta’siri bilan)", "Fayl yaxlitligini buzish (Tampering / MITM)"],
+        [
+            "Dictionary / Parol xeshini topish (Salt ta’siri bilan)",
+            "Fayl yaxlitligini buzish (Tampering / MITM)",
+        ],
         horizontal=True,
     )
     st.markdown("</div>", unsafe_allow_html=True)
 
     if sim_type.startswith("Dictionary"):
         st.markdown('<div class="ui-card">', unsafe_allow_html=True)
-        atk_algo = st.selectbox("Xesh algoritmi:", options=list(ALGORITHMS), index=ALGORITHMS.index("md5") if "md5" in ALGORITHMS else 0)
-        secret_candidate = st.text_input("Maqsad sirli qiymat / parol:", value="admin123")
-        salt_val = st.text_input("Salt (ixtiyoriy himoya tuzi):", value="", placeholder="Masalan: x9#k2")
+        atk_algo = st.selectbox(
+            "Xesh algoritmi:",
+            options=list(ALGORITHMS),
+            index=ALGORITHMS.index("md5") if "md5" in ALGORITHMS else 0,
+        )
+        secret_candidate = st.text_input(
+            "Maqsad sirli qiymat / parol:", value="admin123"
+        )
+        salt_val = st.text_input(
+            "Salt (ixtiyoriy himoya tuzi):",
+            value="",
+            placeholder="Masalan: x9#k2",
+        )
         wordlist_raw = st.text_area(
             "Lug‘at (har qatorda bitta nomzod):",
             value="123456\npassword\nadmin\nadmin123\nqwerty\ntatu2026",
             height=110,
         )
-        run_sim = st.button("⚔️ Hujum simulyatsiyasini ishga tushirish", type="primary", use_container_width=True)
+        run_sim = st.button(
+            "⚔️ Hujum simulyatsiyasini ishga tushirish",
+            type="primary",
+            use_container_width=True,
+        )
         st.markdown("</div>", unsafe_allow_html=True)
 
         if run_sim:
             t0 = time.perf_counter()
             target_hash = hash_text(secret_candidate + salt_val, atk_algo)
-            candidates = [line.strip() for line in wordlist_raw.splitlines() if line.strip()]
+            candidates = [
+                line.strip() for line in wordlist_raw.splitlines() if line.strip()
+            ]
             found = None
             attempts = 0
 
@@ -458,34 +521,68 @@ elif page == "attack":
             st.caption(f"Maqsad xesh ({atk_algo.upper()}): `{target_hash}`")
 
             if found is not None and not salt_val:
-                st.error(f"🔓 TOPILDI: Lug‘atdagi **«{found}»** mos keldi ({attempts} urinish, {elapsed_ms:.2f} ms). Salt yo‘qligi sabab lug‘at hujumi muvaffaqiyatli bo‘ldi.")
+                st.error(
+                    f"🔓 TOPILDI: Lug‘atdagi **«{found}»** mos keldi ({attempts} urinish, {elapsed_ms:.2f} ms). Salt yo‘qligi sabab lug‘at hujumi muvaffaqiyatli bo‘ldi."
+                )
             elif found is not None and salt_val:
-                st.warning(f"⚠️ Lug‘atda **«{found}»** topildi, lekin real hujumda **Salt** maxfiy/unikal bo‘lsa, oldindan hisoblangan xeshlar mos kelmaydi.")
+                st.warning(
+                    f"⚠️ Lug‘atda **«{found}»** topildi, lekin real hujumda **Salt** maxfiy/unikal bo‘lsa, oldindan hisoblangan xeshlar mos kelmaydi."
+                )
             else:
-                st.success(f"🛡️ HIMOYALANGAN: {attempts} ta urinishda lug‘atdan mos qiymat topilmadi ({elapsed_ms:.2f} ms).")
+                st.success(
+                    f"🛡️ HIMOYALANGAN: {attempts} ta urinishda lug‘atdan mos qiymat topilmadi ({elapsed_ms:.2f} ms)."
+                )
     else:
         st.markdown('<div class="ui-card">', unsafe_allow_html=True)
-        f_algo = st.selectbox("Nazorat algoritmi:", options=list(ALGORITHMS), index=ALGORITHMS.index("sha256") if "sha256" in ALGORITHMS else 0, key="tamper_algo")
-        orig_content = st.text_area("Asl hujjat / konfiguratsiya mazmuni:", value="ALLOW_ADMIN=false\nLIMIT=100", height=85)
-        tampered_content = st.text_area("Hujumchi o‘zgartirgan nusxa:", value="ALLOW_ADMIN=true\nLIMIT=100", height=85)
+        f_algo = st.selectbox(
+            "Nazorat algoritmi:",
+            options=list(ALGORITHMS),
+            index=ALGORITHMS.index("sha256") if "sha256" in ALGORITHMS else 0,
+            key="tamper_algo",
+        )
+        orig_content = st.text_area(
+            "Asl hujjat / konfiguratsiya mazmuni:",
+            value="ALLOW_ADMIN=false\nLIMIT=100",
+            height=85,
+        )
+        tampered_content = st.text_area(
+            "Hujumchi o‘zgartirgan nusxa:",
+            value="ALLOW_ADMIN=true\nLIMIT=100",
+            height=85,
+        )
         st.markdown("</div>", unsafe_allow_html=True)
 
         h_orig = hash_text(orig_content, f_algo)
         h_temp = hash_text(tampered_content, f_algo)
-        st.markdown(f'<div class="hash-box"><div class="hash-meta">ASL XESH ({f_algo.upper()})</div><div class="hash-code">{h_orig}</div></div>', unsafe_allow_html=True)
-        st.markdown(f'<div class="hash-box"><div class="hash-meta">O‘ZGARGAN NUSXA XESHI ({f_algo.upper()})</div><div class="hash-code">{h_temp}</div></div>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div class="hash-box"><div class="hash-meta">ASL XESH ({f_algo.upper()})</div><div class="hash-code">{h_orig}</div></div>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            f'<div class="hash-box"><div class="hash-meta">O‘ZGARGAN NUSXA XESHI ({f_algo.upper()})</div><div class="hash-code">{h_temp}</div></div>',
+            unsafe_allow_html=True,
+        )
 
         if h_orig == h_temp:
             st.success("✅ O‘zgarish aniqlanmadi (mazmun bir xil).")
         else:
-            st.error("🚨 HUJUM / O‘ZGARTIRISH ANIQLANDI: Xesh qiymatlari mos kelmadi, ma’lumot yaxlitligi buzilgan!")
+            st.error(
+                "🚨 HUJUM / O‘ZGARTIRISH ANIQLANDI: Xesh qiymatlari mos kelmadi, ma’lumot yaxlitligi buzilgan!"
+            )
 
 # 4. AVALANCHE EFFEKTI
 elif page == "avalanche":
     st.markdown('<div class="ui-card">', unsafe_allow_html=True)
-    av_algo = st.selectbox("Algoritm:", options=list(ALGORITHMS), index=ALGORITHMS.index("sha256") if "sha256" in ALGORITHMS else 0, key="av_a")
+    av_algo = st.selectbox(
+        "Algoritm:",
+        options=list(ALGORITHMS),
+        index=ALGORITHMS.index("sha256") if "sha256" in ALGORITHMS else 0,
+        key="av_a",
+    )
     s1 = st.text_input("1-matn:", value="Salom dunyo")
-    default_s2 = (s1[:-1] + ("a" if not s1.endswith("a") else "b")) if s1 else "Salom dunya"
+    default_s2 = (
+        (s1[:-1] + ("a" if not s1.endswith("a") else "b")) if s1 else "Salom dunya"
+    )
     s2 = st.text_input("1 belgi o‘zgargan matn:", value=default_s2)
     st.markdown("</div>", unsafe_allow_html=True)
 
@@ -495,8 +592,14 @@ elif page == "avalanche":
         m1, m2 = st.columns(2)
         m1.metric("Bit o‘zgarishi", f"{pct:.1f}%", f"{diff_b}/{tot_b} bit")
         m2.metric("Algoritm", av_algo.upper())
-        st.markdown(f'<div class="hash-box"><div class="hash-meta">1-XESH</div><div class="hash-code">{h1}</div></div>', unsafe_allow_html=True)
-        st.markdown(f'<div class="hash-box"><div class="hash-meta">2-XESH</div><div class="hash-code">{h2}</div></div>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div class="hash-box"><div class="hash-meta">1-XESH</div><div class="hash-code">{h1}</div></div>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            f'<div class="hash-box"><div class="hash-meta">2-XESH</div><div class="hash-code">{h2}</div></div>',
+            unsafe_allow_html=True,
+        )
 
 # 5. AI YORDAMCHI
 elif page == "ai":
@@ -507,22 +610,31 @@ elif page == "ai":
     q = st.chat_input(t["ai_placeholder"])
     if q:
         st.session_state.ai_messages.append({"role": "user", "content": q})
-        st.session_state.ai_messages.append({"role": "assistant", "content": ai_reply(q, st.session_state.lang)})
+        st.session_state.ai_messages.append(
+            {"role": "assistant", "content": ai_reply(q, st.session_state.lang)}
+        )
         st.rerun()
     st.markdown("</div>", unsafe_allow_html=True)
 
 # 6. DASTUR HAQIDA
 elif page == "about":
     st.markdown('<div class="ui-card">', unsafe_allow_html=True)
-    st.markdown(f"### {t['app_name']} — {t['version']} `{st.session_state.current_version}`")
-    st.markdown('<p class="muted-note">Python + Streamlit asosida ishlab chiqilgan kriptografik xesh va yaxlitlik tizimi.</p>', unsafe_allow_html=True)
+    st.markdown(
+        f"### {t['app_name']} — {t['version']} `{st.session_state.current_version}`"
+    )
+    st.markdown(
+        '<p class="muted-note">Python + Streamlit asosida ishlab chiqilgan kriptografik xesh va yaxlitlik tizimi.</p>',
+        unsafe_allow_html=True,
+    )
 
     if st.button(t["check_update"], use_container_width=True):
         st.session_state.update_checked = True
 
     if st.session_state.update_checked:
         if st.session_state.current_version < LATEST_VERSION:
-            st.warning(f"{t['update_avail']} (`v{st.session_state.current_version}` → `v{LATEST_VERSION}`)")
+            st.warning(
+                f"{t['update_avail']} (`v{st.session_state.current_version}` → `v{LATEST_VERSION}`)"
+            )
             if st.button(t["update_now"], type="primary", use_container_width=True):
                 st.session_state.current_version = LATEST_VERSION
                 st.session_state.update_checked = False
